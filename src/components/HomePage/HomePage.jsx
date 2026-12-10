@@ -5,6 +5,11 @@ import styles from './HomePage.module.css';
 export default function HomePage({
     isLoggedIn = true,
     onLogout,
+    entries,
+    tags,
+    streak,
+    onSaveEntry,
+    onAddTag,
 }) {
     return (
         <div className={styles.pageLayout}>
@@ -14,7 +19,13 @@ export default function HomePage({
             />
 
             <main className={styles.contentWrapper}>
-                <Calendar />
+                <Calendar
+                    entries={entries}
+                    tags={tags}
+                    streak={streak}
+                    onSaveEntry={onSaveEntry}
+                    onAddTag={onAddTag}
+                />
             </main>
         </div>
     );

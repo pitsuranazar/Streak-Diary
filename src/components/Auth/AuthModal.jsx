@@ -1,7 +1,14 @@
 import { useState } from 'react';
 import styles from './AuthModal.module.css';
 
-export default function AuthModal({ initialMode = 'login', onClose, onSuccessLogin }) {
+export default function AuthModal({
+    initialMode = 'login',
+    onClose,
+    onLogin,
+    onRegister,
+    loading = false,
+    error = null,
+}) {
     const [mode, setMode] = useState(initialMode);
 
     const [lastName, setLastName] = useState('');
@@ -13,7 +20,7 @@ export default function AuthModal({ initialMode = 'login', onClose, onSuccessLog
 
     const [showPassword, setShowPassword] = useState(false);
 
-    const handleSubmit = (e) => {
+    const handleSubmit = async (e) => {
         e.preventDefault();
 
         if (mode === 'register' && password !== confirmPassword) {
@@ -21,7 +28,11 @@ export default function AuthModal({ initialMode = 'login', onClose, onSuccessLog
             return;
         }
 
-        onSuccessLogin();
+        if (mode === 'login') {
+            await onLogin({ email, password });
+        } else {
+            await onRegister({ email, password, nickname, firstName, lastName });
+        }
     };
 
     return (
@@ -177,8 +188,18 @@ export default function AuthModal({ initialMode = 'login', onClose, onSuccessLog
                         </label>
                     </div>
 
-                    <button type="submit" className={styles.submitBtn}>
-                        {mode === 'login' ? 'Увійти' : 'Зареєструватися'}
+                    {error && (
+                        <p style={{ color: '#ef4444', fontSize: '12px', textAlign: 'center' }}>
+                            {error}
+                        </p>
+                    )}
+
+                    <button type="submit" className={styles.submitBtn} disabled={loading}>
+                        {loading
+                            ? 'Завантаження...'
+                            : mode === 'login'
+                              ? 'Увійти'
+                              : 'Зареєструватися'}
                     </button>
 
                     <p className={styles.switchText}>

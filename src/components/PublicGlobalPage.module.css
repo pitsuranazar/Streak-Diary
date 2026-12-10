@@ -55,6 +55,7 @@
     display: flex;
     align-items: center;
     justify-content: space-between;
+    gap: 12px;
     padding: 10px 0;
     border-bottom: 1px solid #f2f3f8;
 }
@@ -67,6 +68,7 @@
     display: flex;
     align-items: center;
     gap: 14px;
+    min-width: 0;
 }
 
 .avatar {
@@ -82,15 +84,11 @@
     flex-shrink: 0;
 }
 
-.avatarPurple { background-color: #6366f1; }
-.avatarGreen { background-color: #10b981; }
-.avatarOrange { background-color: #f97316; }
-.avatarPink { background-color: #ec4899; }
-
 .postInfo {
     display: flex;
     flex-direction: column;
     gap: 2px;
+    min-width: 0;
 }
 
 .userName {
@@ -102,6 +100,38 @@
 .postText {
     font-size: 12px;
     color: var(--text-secondary);
+}
+
+.postRight {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    flex-shrink: 0;
+}
+
+.likeBtn {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    background: transparent;
+    border: 1px solid var(--card-border);
+    color: var(--text-secondary);
+    padding: 4px 10px;
+    border-radius: 20px;
+    font-size: 12px;
+    font-weight: 600;
+    transition: all 0.15s;
+}
+
+.likeBtn:hover {
+    border-color: #f43f5e;
+    color: #f43f5e;
+}
+
+.likeBtnActive {
+    background-color: rgba(244, 63, 94, 0.1);
+    border-color: #f43f5e;
+    color: #f43f5e;
 }
 
 .postMeta {

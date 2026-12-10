@@ -6,14 +6,10 @@ export default function PublicGlobalPage({
     onOpenLogin,
     onOpenRegister,
     onLogout,
+    posts = [],
+    loading = false,
+    onToggleLike,
 }) {
-    const posts = [
-        { id: 1, initial: 'U1', colorClass: styles.avatarPurple, title: 'User 1', desc: 'Виконано щоденну ціль', time: '10:00' },
-        { id: 2, initial: 'U2', colorClass: styles.avatarGreen, title: 'User 2', desc: 'Новий запис у календарі', time: '11:30' },
-        { id: 3, initial: 'U3', colorClass: styles.avatarOrange, title: 'User 3', desc: 'Серія звичок продовжена', time: '14:15' },
-        { id: 4, initial: 'U4', colorClass: styles.avatarPink, title: 'User 4', desc: 'Відмітка активності за сьогодні', time: '18:45' },
-    ];
-
     return (
         <div className={styles.pageLayout}>
             <Sidebar
@@ -27,22 +23,41 @@ export default function PublicGlobalPage({
                 <div className={styles.feedCard}>
                     <div className={styles.feedHeader}>
                         <h2 className={styles.feedTitle}>Глобальна стрічка</h2>
-                        <span className={styles.feedSubtitle}>Останні події</span>
+                        <span className={styles.feedSubtitle}>
+                            {loading ? 'Завантаження...' : 'Сортування за вподобайками'}
+                        </span>
                     </div>
 
                     <div className={styles.postList}>
                         {posts.map((post) => (
                             <div key={post.id} className={styles.postItem}>
                                 <div className={styles.postLeft}>
-                                    <div className={`${styles.avatar} ${post.colorClass}`}>
+                                    <div
+                                        className={styles.avatar}
+                                        style={{ backgroundColor: post.color || '#6366f1' }}
+                                    >
                                         {post.initial}
                                     </div>
                                     <div className={styles.postInfo}>
-                                        <span className={styles.userName}>{post.title}</span>
-                                        <span className={styles.postText}>{post.desc}</span>
+                                        <span className={styles.userName}>{post.author}</span>
+                                        <span className={styles.postText}>{post.text}</span>
                                     </div>
                                 </div>
-                                <span className={styles.postMeta}>{post.time}</span>
+
+                                <div className={styles.postRight}>
+                                    <button
+                                        type="button"
+                                        className={`${styles.likeBtn} ${
+                                            post.likedByMe ? styles.likeBtnActive : ''
+                                        }`}
+                                        onClick={() => onToggleLike && onToggleLike(post.id)}
+                                        aria-label="Поставити вподобайку"
+                                    >
+                                        <span>{post.likedByMe ? '❤️' : '🤍'}</span>
+                                        <span>{post.likes}</span>
+                                    </button>
+                                    <span className={styles.postMeta}>{post.time}</span>
+                                </div>
                             </div>
                         ))}
                     </div>
