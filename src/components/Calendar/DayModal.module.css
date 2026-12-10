@@ -1,0 +1,234 @@
+.overlay {
+    position: fixed;
+    inset: 0;
+    background-color: rgba(18, 20, 36, 0.5);
+    backdrop-filter: blur(4px);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    z-index: 1000;
+    padding: 20px;
+}
+
+.modal {
+    background-color: var(--card-bg);
+    border: 1px solid var(--card-border);
+    border-radius: 16px;
+    width: 100%;
+    max-width: 460px;
+    max-height: 90vh;
+    overflow-y: auto;
+    padding: 26px 28px;
+    box-shadow: 0 20px 40px rgba(0, 0, 0, 0.14);
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+}
+
+.closeBtn {
+    position: absolute;
+    top: 14px;
+    right: 14px;
+    background: transparent;
+    color: var(--text-muted);
+    font-size: 18px;
+    width: 28px;
+    height: 28px;
+    border-radius: 6px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.closeBtn:hover {
+    color: var(--text-main);
+    background-color: #f0f2f8;
+}
+
+.title {
+    font-size: 18px;
+    font-weight: 700;
+    color: var(--text-main);
+}
+
+.lockNotice {
+    font-size: 12px;
+    color: var(--text-secondary);
+    background-color: #f6f7fb;
+    border: 1px solid var(--card-border);
+    border-radius: 8px;
+    padding: 10px 12px;
+}
+
+.section {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+}
+
+.label {
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--text-main);
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+}
+
+.moodRow {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+}
+
+.moodSlider {
+    flex: 1;
+    accent-color: var(--primary);
+    cursor: pointer;
+}
+
+.moodPreview {
+    width: 28px;
+    height: 28px;
+    border-radius: 6px;
+    border: 1px solid var(--card-border);
+    flex-shrink: 0;
+}
+
+.textarea {
+    width: 100%;
+    min-height: 96px;
+    resize: vertical;
+    border: 1px solid var(--card-border);
+    border-radius: 8px;
+    padding: 10px 12px;
+    font-size: 13px;
+    color: var(--text-main);
+    background-color: #ffffff;
+    outline: none;
+}
+
+.textarea:focus {
+    border-color: var(--primary);
+}
+
+.tagsWrap {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+}
+
+.tagBtn {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 5px 10px;
+    border-radius: 20px;
+    border: 1px solid var(--card-border);
+    background-color: #ffffff;
+    color: var(--text-main);
+    font-size: 12px;
+    font-weight: 500;
+    transition: all 0.15s;
+}
+
+.tagBtnSelected {
+    border-color: var(--primary);
+    background-color: #eef0ff;
+    font-weight: 600;
+}
+
+.tagDot {
+    width: 9px;
+    height: 9px;
+    border-radius: 50%;
+}
+
+.newTagRow {
+    display: flex;
+    gap: 8px;
+    margin-top: 4px;
+}
+
+.newTagInput {
+    flex: 1;
+    border: 1px solid var(--card-border);
+    border-radius: 8px;
+    padding: 7px 10px;
+    font-size: 12px;
+    color: var(--text-main);
+    outline: none;
+}
+
+.newTagInput:focus {
+    border-color: var(--primary);
+}
+
+.colorInput {
+    width: 34px;
+    height: 32px;
+    border: 1px solid var(--card-border);
+    border-radius: 6px;
+    padding: 2px;
+    background: #ffffff;
+    cursor: pointer;
+}
+
+.addTagBtn {
+    background-color: #f0f2f8;
+    color: var(--text-main);
+    font-size: 12px;
+    font-weight: 600;
+    padding: 0 12px;
+    border-radius: 8px;
+}
+
+.addTagBtn:hover {
+    background-color: #e4e7f2;
+}
+
+.checkboxRow {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 13px;
+    color: var(--text-secondary);
+    cursor: pointer;
+}
+
+.checkboxRow input {
+    width: 16px;
+    height: 16px;
+    accent-color: var(--primary);
+}
+
+.actions {
+    display: flex;
+    justify-content: flex-end;
+    gap: 10px;
+    margin-top: 4px;
+}
+
+.cancelBtn {
+    background: transparent;
+    border: 1px solid var(--card-border);
+    color: var(--text-secondary);
+    padding: 9px 16px;
+    border-radius: 8px;
+    font-size: 13px;
+    font-weight: 500;
+}
+
+.saveBtn {
+    background-color: var(--primary);
+    color: #ffffff;
+    padding: 9px 18px;
+    border-radius: 8px;
+    font-size: 13px;
+    font-weight: 600;
+}
+
+.saveBtn:hover {
+    background-color: var(--primary-hover);
+}

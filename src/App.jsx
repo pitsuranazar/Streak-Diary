@@ -6,9 +6,38 @@ import FriendsPage from './components/FriendsPage/FriendsPage';
 import ProfilePage from './components/ProfilePage/ProfilePage';
 import ProtectedRoute from './components/ProtectedRoute/ProtectedRoute';
 import AuthModal from './components/Auth/AuthModal';
+import { useAuth } from './hooks/useAuth';
+import { useDiary } from './hooks/useDiary';
+import { useGlobalFeed } from './hooks/useGlobalFeed';
 
 export default function App() {
-    const [isLoggedIn, setIsLoggedIn] = useState(false);
+    const {
+        user,
+        isLoggedIn,
+        loading: authLoading,
+        error: authError,
+        login,
+        register,
+        updateProfile,
+        logout,
+    } = useAuth();
+
+    const {
+        entries,
+        tags,
+        streak,
+        totalEntries,
+        saveEntry,
+        addTag,
+    } = useDiary();
+
+    const {
+        posts,
+        loading: feedLoading,
+        addPost,
+        toggleLike,
+    } = useGlobalFeed();
+
     const [authModal, setAuthModal] = useState({
         isOpen: false,
         mode: 'login',
@@ -28,20 +57,36 @@ export default function App() {
         setAuthModal({ isOpen: false, mode: 'login' });
     };
 
-    const handleSuccessLogin = () => {
-        setIsLoggedIn(true);
+    const handleLogin = async (credentials) => {
+        await login(credentials);
+        handleCloseAuth();
+        navigate('/home');
+    };
+
+    const handleRegister = async (userData) => {
+        await register(userData);
         handleCloseAuth();
         navigate('/home');
     };
 
     const handleLogout = () => {
-        setIsLoggedIn(false);
+        logout();
         navigate('/');
+    };
+
+    const handleSaveEntry = async (dateKey, payload) => {
+        const saved = await saveEntry(dateKey, payload);
+        if (payload.isPublic && payload.note) {
+            const author = user?.nickname || user?.firstName || 'Користувач';
+            await addPost({ author, text: payload.note });
+        }
+        return saved;
     };
 
     return (
         <div>
             <Routes>
+                {/* Публічний маршрут глобальної стрічки */}
                 <Route
                     path="/"
                     element={
@@ -50,6 +95,9 @@ export default function App() {
                             onOpenLogin={handleOpenLogin}
                             onOpenRegister={handleOpenRegister}
                             onLogout={handleLogout}
+                            posts={posts}
+                            loading={feedLoading}
+                            onToggleLike={toggleLike}
                         />
                     }
                 />
@@ -58,6 +106,7 @@ export default function App() {
                     element={<Navigate to="/" replace />}
                 />
 
+                {/* Захищені приватні маршрути */}
                 <Route
                     path="/home"
                     element={
@@ -68,6 +117,11 @@ export default function App() {
                             <HomePage
                                 isLoggedIn={isLoggedIn}
                                 onLogout={handleLogout}
+                                entries={entries}
+                                tags={tags}
+                                streak={streak}
+                                onSaveEntry={handleSaveEntry}
+                                onAddTag={addTag}
                             />
                         </ProtectedRoute>
                     }
@@ -96,19 +150,32 @@ export default function App() {
                             <ProfilePage
                                 isLoggedIn={isLoggedIn}
                                 onLogout={handleLogout}
+                                user={user}
+                                onUpdateProfile={updateProfile}
+                                entries={entries}
+                                tags={tags}
+                                streak={streak}
+                                totalEntries={totalEntries}
+                                onSaveEntry={handleSaveEntry}
+                                onAddTag={addTag}
                             />
                         </ProtectedRoute>
                     }
                 />
 
+                {/* Fallback для неіснуючих маршрутів */}
                 <Route path="*" element={<Navigate to="/" replace />} />
             </Routes>
 
+            {/* Модальне вікно авторизації */}
             {authModal.isOpen && (
                 <AuthModal
                     initialMode={authModal.mode}
                     onClose={handleCloseAuth}
-                    onSuccessLogin={handleSuccessLogin}
+                    onLogin={handleLogin}
+                    onRegister={handleRegister}
+                    loading={authLoading}
+                    error={authError}
                 />
             )}
         </div>

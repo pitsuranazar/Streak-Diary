@@ -8,7 +8,28 @@
     padding: 32px 36px;
     display: flex;
     flex-direction: column;
-    gap: 24px;
+    gap: 20px;
+}
+
+.streakBar {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding-bottom: 12px;
+    border-bottom: 1px solid var(--card-border);
+    font-size: 13px;
+    color: var(--text-secondary);
+}
+
+.streakBadge {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    background-color: var(--accent-orange-light);
+    color: var(--accent-orange);
+    font-weight: 700;
+    padding: 4px 12px;
+    border-radius: 20px;
 }
 
 .calendarHeader {
@@ -56,7 +77,7 @@
 }
 
 .dayCell {
-    height: 52px;
+    height: 56px;
     background-color: var(--calendar-cell-bg);
     border: 1px solid var(--calendar-border);
     border-radius: 8px;
@@ -64,6 +85,7 @@
     flex-direction: column;
     align-items: center;
     justify-content: center;
+    gap: 3px;
     font-size: 13px;
     font-weight: 500;
     color: var(--text-secondary);
@@ -83,13 +105,28 @@
     font-weight: 700;
 }
 
-.flameTag {
-    font-size: 11px;
-    color: var(--accent-orange);
-    margin-top: 2px;
+.cellDarkText {
+    color: #1f2238;
+}
+
+.cellLightText {
+    color: #ffffff;
+}
+
+.dotsRow {
+    display: flex;
+    gap: 3px;
+    align-items: center;
+    justify-content: center;
+}
+
+.tagDot {
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
 }
 
 .emptyCell {
-    height: 52px;
+    height: 56px;
     visibility: hidden;
 }

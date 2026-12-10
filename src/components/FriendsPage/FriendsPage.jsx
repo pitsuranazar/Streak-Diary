@@ -1,18 +1,30 @@
 import { useState } from 'react';
 import Sidebar from '../Sidebar/Sidebar';
+import { useFriends } from '../../hooks/useFriends';
 import styles from './FriendsPage.module.css';
 
 export default function FriendsPage({
     isLoggedIn = true,
     onLogout,
 }) {
-    const [search, setSearch] = useState('');
+    const {
+        friends,
+        totalFriends,
+        searchQuery,
+        setSearchQuery,
+        loading,
+        addFriend,
+        removeFriend,
+    } = useFriends();
 
-    const friendsList = [
-        { id: 1, initial: 'F1', colorClass: styles.avatarGreen, name: 'Friend 1', desc: 'Активний стрік' },
-        { id: 2, initial: 'F2', colorClass: styles.avatarOrange, name: 'Friend 2', desc: 'Останній запис сьогодні' },
-        { id: 3, initial: 'F3', colorClass: styles.avatarPink, name: 'Friend 3', desc: 'Стрік оновлено' },
-    ];
+    const [newFriendName, setNewFriendName] = useState('');
+
+    const handleAddFriend = async (e) => {
+        e.preventDefault();
+        if (!newFriendName.trim()) return;
+        await addFriend(newFriendName);
+        setNewFriendName('');
+    };
 
     return (
         <div className={styles.pageLayout}>
@@ -22,39 +34,64 @@ export default function FriendsPage({
             />
 
             <main className={styles.contentWrapper}>
+                {/* Пошук друзів */}
                 <div className={styles.searchBox}>
                     <input
                         type="text"
                         className={styles.searchInput}
-                        placeholder="Пошук..."
-                        value={search}
-                        onChange={(e) => setSearch(e.target.value)}
+                        placeholder="Пошук серед друзів..."
+                        value={searchQuery}
+                        onChange={(e) => setSearchQuery(e.target.value)}
                     />
-                    <button type="button" className={styles.searchBtn}>
-                        Пошук
-                    </button>
                 </div>
 
+                {/* Додавання нового друга */}
+                <form className={styles.searchBox} onSubmit={handleAddFriend}>
+                    <input
+                        type="text"
+                        className={styles.searchInput}
+                        placeholder="Нікнейм нового друга..."
+                        value={newFriendName}
+                        onChange={(e) => setNewFriendName(e.target.value)}
+                    />
+                    <button type="submit" className={styles.searchBtn}>
+                        + Додати
+                    </button>
+                </form>
+
                 <div className={styles.friendsCard}>
-                    <h2 className={styles.cardTitle}>Підписки</h2>
+                    <h2 className={styles.cardTitle}>
+                        Підписки ({totalFriends}) {loading ? '• Оновлення...' : ''}
+                    </h2>
 
                     <div className={styles.list}>
-                        {friendsList.map((friend) => (
-                            <div key={friend.id} className={styles.item}>
-                                <div className={styles.itemLeft}>
-                                    <div className={`${styles.avatar} ${friend.colorClass}`}>
-                                        {friend.initial}
+                        {friends.length === 0 ? (
+                            <span className={styles.status}>Друзів за запитом не знайдено</span>
+                        ) : (
+                            friends.map((friend) => (
+                                <div key={friend.id} className={styles.item}>
+                                    <div className={styles.itemLeft}>
+                                        <div
+                                            className={styles.avatar}
+                                            style={{ backgroundColor: friend.color || '#6366f1' }}
+                                        >
+                                            {friend.initial}
+                                        </div>
+                                        <div className={styles.itemInfo}>
+                                            <span className={styles.name}>{friend.name}</span>
+                                            <span className={styles.status}>{friend.desc}</span>
+                                        </div>
                                     </div>
-                                    <div className={styles.itemInfo}>
-                                        <span className={styles.name}>{friend.name}</span>
-                                        <span className={styles.status}>{friend.desc}</span>
-                                    </div>
+                                    <button
+                                        type="button"
+                                        className={styles.actionBtn}
+                                        onClick={() => removeFriend(friend.id)}
+                                    >
+                                        Видалити
+                                    </button>
                                 </div>
-                                <button type="button" className={styles.actionBtn}>
-                                    Переглянути
-                                </button>
-                            </div>
-                        ))}
+                            ))
+                        )}
                     </div>
                 </div>
             </main>

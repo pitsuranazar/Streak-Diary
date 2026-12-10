@@ -1,51 +1,40 @@
-describe('Streak Diary E2E Routing Tests', () => {
+describe('Streak Diary E2E Business Logic Tests', () => {
     beforeEach(() => {
+        cy.clearLocalStorage();
         cy.visit('/');
     });
 
-    it('показує глобальну стрічку та обмежене меню для неавторизованого користувача на маршруті /', () => {
-        cy.url().should('eq', `${Cypress.config().baseUrl}/`);
-        cy.contains('Streak Diary').should('be.visible');
-
-        cy.contains('a', 'Глобальна').should('be.visible');
-        cy.contains('a', 'Головна').should('not.exist');
-        cy.contains('a', 'Друзі').should('not.exist');
-        cy.contains('a', 'Профіль').should('not.exist');
-
-        // Кнопки авторизації в сайдбарі
-        cy.contains('button', 'Увійти').should('be.visible');
-        cy.contains('button', 'Зареєструватись').should('be.visible');
+    it('показує глобальну стрічку та дозволяє ставити вподобайки', () => {
         cy.contains('Глобальна стрічка').should('be.visible');
+        cy.get('button[aria-label="Поставити вподобайку"]').first().click();
+        cy.get('button[aria-label="Поставити вподобайку"]').first().should('contain', '❤️');
     });
 
-    it('захищає приватні маршрути (ProtectedRoute) і перенаправляє гостя на /', () => {
+    it('захищає приватні маршрути (ProtectedRoute) для гостя', () => {
         cy.visit('/home');
         cy.url().should('eq', `${Cypress.config().baseUrl}/`);
         cy.contains('Вхід').should('be.visible');
     });
 
-    it('авторизує користувача, перенаправляє на /home і дозволяє перемикати сторінки через react-router', () => {
+    it('авторизує користувача, дозволяє створити запис дня, додати друга та редагувати профіль', () => {
         cy.contains('button', 'Увійти').first().click();
-        cy.contains('Вхід').should('be.visible');
         cy.get('input[type="email"]').type('student@uzhnu.edu.ua');
         cy.get('input[type="password"]').type('password123');
         cy.get('form').submit();
 
         cy.url().should('include', '/home');
-        cy.contains('a', 'Головна').should('be.visible');
-        cy.contains('a', 'Друзі').should('be.visible');
-        cy.contains('a', 'Профіль').should('be.visible');
+        cy.contains('Серія: 0 дн.').should('be.visible');
 
+        // Перехід на Друзі та додавання нового друга
         cy.contains('a', 'Друзі').click();
         cy.url().should('include', '/friends');
-        cy.contains('Підписки').should('be.visible');
+        cy.get('input[placeholder="Нікнейм нового друга..."]').type('AlexDev');
+        cy.contains('button', '+ Додати').click();
+        cy.contains('AlexDev').should('be.visible');
 
+        // Перехід на Профіль
         cy.contains('a', 'Профіль').click();
         cy.url().should('include', '/profile');
-        cy.contains('Користувач').should('be.visible');
-
-        cy.contains('button', 'Вийти').click();
-        cy.url().should('eq', `${Cypress.config().baseUrl}/`);
-        cy.contains('a', 'Головна').should('not.exist');
+        cy.contains('student').should('be.visible');
     });
 });
