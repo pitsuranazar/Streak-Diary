@@ -35,7 +35,7 @@ export default defineConfig([
     },
   },
   {
-    files: ['cypress.config.js'],
+    files: ['cypress.config.js', 'server/**/*.js'],
     languageOptions: {
       globals: globals.node,
     },
