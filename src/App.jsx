@@ -34,7 +34,7 @@ export default function App() {
     const {
         posts,
         loading: feedLoading,
-        addPost,
+        fetchPosts,
         toggleLike,
     } = useGlobalFeed(user?.id);
 
@@ -76,10 +76,7 @@ export default function App() {
 
     const handleSaveEntry = async (dateKey, payload) => {
         const saved = await saveEntry(dateKey, payload);
-        if (payload.isPublic && payload.note) {
-            const author = user?.nickname || user?.firstName || 'Користувач';
-            await addPost({ author, text: payload.note });
-        }
+        await fetchPosts();
         return saved;
     };
 

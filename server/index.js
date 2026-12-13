@@ -119,13 +119,19 @@ app.post('/api/diary/entries', authMiddleware, (req, res) => {
         db.entries[req.user.id] = {};
     }
 
+    const existing = db.entries[req.user.id][dateKey];
+    const now = new Date();
     const saved = {
         dateKey,
         note,
         mood,
         tagIds,
         isPublic: Boolean(isPublic),
-        updatedAt: new Date().toISOString(),
+        likes: existing?.likes || 0,
+        likedBy: Array.isArray(existing?.likedBy) ? existing.likedBy : [],
+        time: existing?.time || now.toLocaleTimeString('uk-UA', { hour: '2-digit', minute: '2-digit' }),
+        createdAt: existing?.createdAt || Date.now(),
+        updatedAt: now.toISOString(),
     };
 
     db.entries[req.user.id][dateKey] = saved;
@@ -174,24 +180,67 @@ function getOptionalUserId(req) {
     }
 }
 
+const SERVER_DEFAULT_TAGS = [
+    { id: 'tag-study', name: 'Навчання', color: '#5450e4' },
+    { id: 'tag-sport', name: 'Спорт', color: '#10b981' },
+    { id: 'tag-rest', name: 'Відпочинок', color: '#f97316' },
+    { id: 'tag-mood', name: 'Настрій', color: '#ec4899' },
+];
+
 app.get('/api/feed', (req, res) => {
     const db = readDb();
     const userId = getOptionalUserId(req);
-    const result = db.feed.map((p) => {
+
+    // 1. Збираємо всі публічні записи напряму з акаунтів (єдине джерело істини, без дублів!)
+    const entryPosts = [];
+    for (const [uid, userEntries] of Object.entries(db.entries || {})) {
+        const owner = db.users.find((u) => u.id === uid);
+        const authorName = owner?.nickname || owner?.email?.split('@')[0] || 'Користувач';
+        const userTags = [...SERVER_DEFAULT_TAGS, ...(db.tags?.[uid] || [])];
+        const tagsMap = Object.fromEntries(userTags.map((t) => [t.id, t]));
+
+        for (const [dateKey, entry] of Object.entries(userEntries || {})) {
+            if (!entry?.isPublic) continue;
+            const likedBy = Array.isArray(entry.likedBy) ? entry.likedBy : [];
+            const resolvedTags = (entry.tagIds || []).map((tid) => tagsMap[tid]).filter(Boolean);
+
+            entryPosts.push({
+                id: `entry:${uid}:${dateKey}`,
+                dateKey,
+                initial: authorName.slice(0, 2).toUpperCase(),
+                color: '#5450e4',
+                author: authorName,
+                text: entry.note || 'Запис дня без тексту',
+                mood: typeof entry.mood === 'number' ? entry.mood : null,
+                tags: resolvedTags,
+                time: entry.time || dateKey,
+                createdAt: entry.createdAt || new Date(entry.updatedAt || Date.now()).getTime(),
+                likes: entry.likes || 0,
+                likedByMe: Boolean(userId && likedBy.includes(userId)),
+            });
+        }
+    }
+
+    // 2. Стартові/загальні пости з db.feed (якщо є)
+    const staticPosts = (db.feed || []).map((p) => {
         const likedBy = Array.isArray(p.likedBy) ? p.likedBy : [];
         return {
             id: p.id,
+            dateKey: p.dateKey || null,
             initial: p.initial,
             color: p.color,
             author: p.author,
             text: p.text,
+            mood: typeof p.mood === 'number' ? p.mood : null,
+            tags: p.tags || [],
             time: p.time,
             createdAt: p.createdAt,
             likes: p.likes,
             likedByMe: Boolean(userId && likedBy.includes(userId)),
         };
     });
-    return res.json(result);
+
+    return res.json([...entryPosts, ...staticPosts]);
 });
 
 app.post('/api/feed', authMiddleware, (req, res) => {
@@ -224,6 +273,28 @@ app.post('/api/feed/:id/like', authMiddleware, (req, res) => {
     const { id } = req.params;
     const userId = req.user.id;
     const db = readDb();
+
+    // Якщо це публічний запис щоденника (entry:<uid>:<dateKey>)
+    if (id.startsWith('entry:')) {
+        const [, ownerId, dateKey] = id.split(':');
+        const entry = db.entries?.[ownerId]?.[dateKey];
+        if (!entry || !entry.isPublic) {
+            return res.status(404).json({ message: 'Історію не знайдено' });
+        }
+        if (!Array.isArray(entry.likedBy)) entry.likedBy = [];
+        const alreadyLiked = entry.likedBy.includes(userId);
+        if (alreadyLiked) {
+            entry.likedBy = entry.likedBy.filter((uid) => uid !== userId);
+            entry.likes = Math.max(0, (entry.likes || 0) - 1);
+        } else {
+            entry.likedBy.push(userId);
+            entry.likes = (entry.likes || 0) + 1;
+        }
+        writeDb(db);
+        return res.json({ id, likes: entry.likes, likedByMe: !alreadyLiked });
+    }
+
+    // Інакше шукаємо у db.feed
     const post = db.feed.find((p) => p.id === id);
     if (!post) {
         return res.status(404).json({ message: 'Публікацію не знайдено' });
