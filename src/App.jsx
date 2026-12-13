@@ -29,7 +29,7 @@ export default function App() {
         totalEntries,
         saveEntry,
         addTag,
-    } = useDiary();
+    } = useDiary(user?.id);
 
     const {
         posts,
@@ -136,6 +136,7 @@ export default function App() {
                             <FriendsPage
                                 isLoggedIn={isLoggedIn}
                                 onLogout={handleLogout}
+                                user={user}
                             />
                         </ProtectedRoute>
                     }

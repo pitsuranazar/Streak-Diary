@@ -60,38 +60,44 @@ function calculateStreak(entries) {
     return streak;
 }
 
-function loadLocalEntries() {
+function loadLocalEntries(userId) {
+    if (!userId) return {};
     try {
-        const raw = localStorage.getItem(ENTRIES_KEY);
+        const raw = localStorage.getItem(`${ENTRIES_KEY}_${userId}`);
         return raw ? JSON.parse(raw) : {};
     } catch {
         return {};
     }
 }
 
-function loadLocalTags() {
+function loadLocalTags(userId) {
+    if (!userId) return DEFAULT_TAGS;
     try {
-        const raw = localStorage.getItem(TAGS_KEY);
+        const raw = localStorage.getItem(`${TAGS_KEY}_${userId}`);
         return raw ? JSON.parse(raw) : DEFAULT_TAGS;
     } catch {
         return DEFAULT_TAGS;
     }
 }
 
-export function useDiary() {
-    const [entries, setEntries] = useState(() => loadLocalEntries());
-    const [tags, setTags] = useState(() => loadLocalTags());
+export function useDiary(userId = null) {
+    const [entries, setEntries] = useState(() => loadLocalEntries(userId));
+    const [tags, setTags] = useState(() => loadLocalTags(userId));
     const [loading, setLoading] = useState(false);
     const [error, setError] = useState(null);
 
     const fetchEntries = useCallback(async () => {
+        if (!userId) {
+            setEntries({});
+            return;
+        }
         setLoading(true);
         setError(null);
         try {
             const data = await apiRequest(
                 '/diary/entries',
                 { method: 'GET' },
-                () => loadLocalEntries(),
+                () => loadLocalEntries(userId),
             );
             setEntries(data);
         } catch (err) {
@@ -99,21 +105,44 @@ export function useDiary() {
         } finally {
             setLoading(false);
         }
-    }, []);
+    }, [userId]);
 
     useEffect(() => {
         let cancelled = false;
-        apiRequest('/diary/entries', { method: 'GET' }, () => loadLocalEntries())
+        if (!userId) {
+            Promise.resolve().then(() => {
+                if (!cancelled) {
+                    setEntries({});
+                    setTags(DEFAULT_TAGS);
+                }
+            });
+            return () => {
+                cancelled = true;
+            };
+        }
+
+        apiRequest('/diary/entries', { method: 'GET' }, () => loadLocalEntries(userId))
             .then((data) => {
                 if (!cancelled) setEntries(data);
             })
             .catch((err) => {
                 if (!cancelled) setError(err.message || 'Не вдалося завантажити записи');
             });
+
+        apiRequest('/diary/tags', { method: 'GET' }, () => [])
+            .then((serverTags) => {
+                if (!cancelled && Array.isArray(serverTags) && serverTags.length > 0) {
+                    setTags([...DEFAULT_TAGS, ...serverTags]);
+                } else if (!cancelled) {
+                    setTags(loadLocalTags(userId));
+                }
+            })
+            .catch(() => {});
+
         return () => {
             cancelled = true;
         };
-    }, []);
+    }, [userId]);
 
     const saveEntry = useCallback(async (dateKey, payload) => {
         if (!canEditDate(dateKey)) {
@@ -143,7 +172,7 @@ export function useDiary() {
 
             setEntries((prev) => {
                 const next = { ...prev, [dateKey]: saved };
-                localStorage.setItem(ENTRIES_KEY, JSON.stringify(next));
+                if (userId) localStorage.setItem(`${ENTRIES_KEY}_${userId}`, JSON.stringify(next));
                 return next;
             });
 
@@ -154,7 +183,7 @@ export function useDiary() {
         } finally {
             setLoading(false);
         }
-    }, []);
+    }, [userId]);
 
     const addTag = useCallback(async ({ name, color }) => {
         const trimmed = name.trim();
@@ -177,12 +206,12 @@ export function useDiary() {
 
         setTags((prev) => {
             const next = [...prev, savedTag];
-            localStorage.setItem(TAGS_KEY, JSON.stringify(next));
+            if (userId) localStorage.setItem(`${TAGS_KEY}_${userId}`, JSON.stringify(next));
             return next;
         });
 
         return savedTag;
-    }, []);
+    }, [userId]);
 
     const streak = useMemo(() => calculateStreak(entries), [entries]);
     const totalEntries = useMemo(() => Object.keys(entries).length, [entries]);

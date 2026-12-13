@@ -222,14 +222,7 @@ app.post('/api/feed/:id/like', (req, res) => {
 // ========================
 app.get('/api/friends', authMiddleware, (req, res) => {
     const db = readDb();
-    if (!db.friends[req.user.id]) {
-        db.friends[req.user.id] = [
-            { id: 'f-1', initial: 'F1', color: '#10b981', name: 'Friend 1', desc: 'Активний стрік • 12 днів' },
-            { id: 'f-2', initial: 'F2', color: '#f97316', name: 'Friend 2', desc: 'Останній запис сьогодні • 5 днів' },
-        ];
-        writeDb(db);
-    }
-    return res.json(db.friends[req.user.id]);
+    return res.json(db.friends[req.user.id] || []);
 });
 
 app.post('/api/friends', authMiddleware, (req, res) => {

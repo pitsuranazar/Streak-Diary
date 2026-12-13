@@ -3,35 +3,34 @@ import { apiRequest } from '../api/client';
 
 const FRIENDS_STORAGE_KEY = 'streak_diary_friends';
 
-const INITIAL_FRIENDS = [
-    { id: 'f-1', initial: 'F1', color: '#10b981', name: 'Friend 1', desc: 'Активний стрік • 12 днів' },
-    { id: 'f-2', initial: 'F2', color: '#f97316', name: 'Friend 2', desc: 'Останній запис сьогодні • 5 днів' },
-    { id: 'f-3', initial: 'F3', color: '#ec4899', name: 'Friend 3', desc: 'Стрік оновлено • 21 день' },
-];
-
-function loadLocalFriends() {
+function loadLocalFriends(userId) {
+    if (!userId) return [];
     try {
-        const raw = localStorage.getItem(FRIENDS_STORAGE_KEY);
-        return raw ? JSON.parse(raw) : INITIAL_FRIENDS;
+        const raw = localStorage.getItem(`${FRIENDS_STORAGE_KEY}_${userId}`);
+        return raw ? JSON.parse(raw) : [];
     } catch {
-        return INITIAL_FRIENDS;
+        return [];
     }
 }
 
-export function useFriends() {
-    const [friends, setFriends] = useState(() => loadLocalFriends());
+export function useFriends(userId = null) {
+    const [friends, setFriends] = useState(() => loadLocalFriends(userId));
     const [searchQuery, setSearchQuery] = useState('');
     const [loading, setLoading] = useState(false);
     const [error, setError] = useState(null);
 
     const fetchFriends = useCallback(async () => {
+        if (!userId) {
+            setFriends([]);
+            return;
+        }
         setLoading(true);
         setError(null);
         try {
             const data = await apiRequest(
                 '/friends',
                 { method: 'GET' },
-                () => loadLocalFriends(),
+                () => loadLocalFriends(userId),
             );
             setFriends(data);
         } catch (err) {
@@ -39,11 +38,20 @@ export function useFriends() {
         } finally {
             setLoading(false);
         }
-    }, []);
+    }, [userId]);
 
     useEffect(() => {
         let cancelled = false;
-        apiRequest('/friends', { method: 'GET' }, () => loadLocalFriends())
+        if (!userId) {
+            Promise.resolve().then(() => {
+                if (!cancelled) setFriends([]);
+            });
+            return () => {
+                cancelled = true;
+            };
+        }
+
+        apiRequest('/friends', { method: 'GET' }, () => loadLocalFriends(userId))
             .then((data) => {
                 if (!cancelled) setFriends(data);
             })
@@ -53,7 +61,7 @@ export function useFriends() {
         return () => {
             cancelled = true;
         };
-    }, []);
+    }, [userId]);
 
     const addFriend = useCallback(async (name) => {
         const trimmed = name.trim();
@@ -79,12 +87,12 @@ export function useFriends() {
 
         setFriends((prev) => {
             const next = [saved, ...prev];
-            localStorage.setItem(FRIENDS_STORAGE_KEY, JSON.stringify(next));
+            if (userId) localStorage.setItem(`${FRIENDS_STORAGE_KEY}_${userId}`, JSON.stringify(next));
             return next;
         });
 
         return saved;
-    }, []);
+    }, [userId]);
 
     const removeFriend = useCallback(async (friendId) => {
         await apiRequest(
@@ -95,10 +103,10 @@ export function useFriends() {
 
         setFriends((prev) => {
             const next = prev.filter((f) => f.id !== friendId);
-            localStorage.setItem(FRIENDS_STORAGE_KEY, JSON.stringify(next));
+            if (userId) localStorage.setItem(`${FRIENDS_STORAGE_KEY}_${userId}`, JSON.stringify(next));
             return next;
         });
-    }, []);
+    }, [userId]);
 
     const filteredFriends = useMemo(() => {
         const q = searchQuery.trim().toLowerCase();

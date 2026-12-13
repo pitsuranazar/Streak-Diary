@@ -6,6 +6,7 @@ import styles from './FriendsPage.module.css';
 export default function FriendsPage({
     isLoggedIn = true,
     onLogout,
+    user = null,
 }) {
     const {
         friends,
@@ -15,7 +16,7 @@ export default function FriendsPage({
         loading,
         addFriend,
         removeFriend,
-    } = useFriends();
+    } = useFriends(user?.id);
 
     const [newFriendName, setNewFriendName] = useState('');
 
