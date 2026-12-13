@@ -4,11 +4,13 @@ import PublicGlobalPage from './components/PublicGlobalPage';
 import HomePage from './components/HomePage/HomePage';
 import FriendsPage from './components/FriendsPage/FriendsPage';
 import ProfilePage from './components/ProfilePage/ProfilePage';
+import AdminPage from './components/AdminPage/AdminPage';
 import ProtectedRoute from './components/ProtectedRoute/ProtectedRoute';
 import AuthModal from './components/Auth/AuthModal';
 import { useAuth } from './hooks/useAuth';
 import { useDiary } from './hooks/useDiary';
 import { useGlobalFeed } from './hooks/useGlobalFeed';
+import { apiRequest } from './api/client';
 
 export default function App() {
     const {
@@ -21,6 +23,8 @@ export default function App() {
         updateProfile,
         logout,
     } = useAuth();
+
+    const isAdmin = user?.role === 'admin';
 
     const {
         entries,
@@ -80,6 +84,21 @@ export default function App() {
         return saved;
     };
 
+    const handleAdminEditPost = async (postId, newText) => {
+        await apiRequest(`/admin/feed/${encodeURIComponent(postId)}`, {
+            method: 'PUT',
+            body: JSON.stringify({ text: newText }),
+        });
+        await fetchPosts();
+    };
+
+    const handleAdminDeletePost = async (postId) => {
+        await apiRequest(`/admin/feed/${encodeURIComponent(postId)}`, {
+            method: 'DELETE',
+        });
+        await fetchPosts();
+    };
+
     return (
         <div>
             <Routes>
@@ -89,12 +108,15 @@ export default function App() {
                     element={
                         <PublicGlobalPage
                             isLoggedIn={isLoggedIn}
+                            isAdmin={isAdmin}
                             onOpenLogin={handleOpenLogin}
                             onOpenRegister={handleOpenRegister}
                             onLogout={handleLogout}
                             posts={posts}
                             loading={feedLoading}
                             onToggleLike={toggleLike}
+                            onAdminEditPost={handleAdminEditPost}
+                            onAdminDeletePost={handleAdminDeletePost}
                         />
                     }
                 />
@@ -113,6 +135,7 @@ export default function App() {
                         >
                             <HomePage
                                 isLoggedIn={isLoggedIn}
+                                isAdmin={isAdmin}
                                 onLogout={handleLogout}
                                 entries={entries}
                                 tags={tags}
@@ -156,6 +179,24 @@ export default function App() {
                                 totalEntries={totalEntries}
                                 onSaveEntry={handleSaveEntry}
                                 onAddTag={addTag}
+                            />
+                        </ProtectedRoute>
+                    }
+                />
+
+                {/* Маршрут Адмін-панелі (тільки для Суперназара / admin) */}
+                <Route
+                    path="/admin"
+                    element={
+                        <ProtectedRoute
+                            isLoggedIn={isLoggedIn && isAdmin}
+                            onRequireAuth={handleOpenLogin}
+                        >
+                            <AdminPage
+                                isLoggedIn={isLoggedIn}
+                                isAdmin={isAdmin}
+                                onLogout={handleLogout}
+                                currentUser={user}
                             />
                         </ProtectedRoute>
                     }

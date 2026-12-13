@@ -4,7 +4,12 @@ export const JWT_SECRET = process.env.JWT_SECRET || 'streak_diary_dev_secret_key
 
 export function signToken(user) {
     return jwt.sign(
-        { id: user.id, email: user.email, nickname: user.nickname },
+        {
+            id: user.id,
+            email: user.email,
+            nickname: user.nickname,
+            role: user.role || 'user',
+        },
         JWT_SECRET,
         { expiresIn: '7d' },
     );
@@ -25,4 +30,11 @@ export function authMiddleware(req, res, next) {
     } catch {
         return res.status(401).json({ message: 'Недійсний або прострочений токен' });
     }
+}
+
+export function adminMiddleware(req, res, next) {
+    if (req.user?.role !== 'admin') {
+        return res.status(403).json({ message: 'Доступ дозволено лише адміністратору' });
+    }
+    return next();
 }

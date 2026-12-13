@@ -5,14 +5,19 @@ import styles from './PublicGlobalPage.module.css';
 
 export default function PublicGlobalPage({
     isLoggedIn = false,
+    isAdmin = false,
     onOpenLogin,
     onOpenRegister,
     onLogout,
     posts = [],
     loading = false,
     onToggleLike,
+    onAdminEditPost,
+    onAdminDeletePost,
 }) {
     const [selectedPostId, setSelectedPostId] = useState(null);
+    const [isEditingStory, setIsEditingStory] = useState(false);
+    const [editStoryText, setEditStoryText] = useState('');
 
     const selectedPost = posts.find((p) => p.id === selectedPostId) || null;
 
@@ -25,10 +30,30 @@ export default function PublicGlobalPage({
         if (onToggleLike) onToggleLike(postId);
     };
 
+    const handleOpenStory = (post) => {
+        setSelectedPostId(post.id);
+        setIsEditingStory(false);
+        setEditStoryText(post.text || '');
+    };
+
+    const handleSaveAdminEdit = async (e) => {
+        e.preventDefault();
+        if (!selectedPost || !onAdminEditPost || !editStoryText.trim()) return;
+        await onAdminEditPost(selectedPost.id, editStoryText.trim());
+        setIsEditingStory(false);
+    };
+
+    const handleAdminDelete = async () => {
+        if (!selectedPost || !onAdminDeletePost) return;
+        await onAdminDeletePost(selectedPost.id);
+        setSelectedPostId(null);
+    };
+
     return (
         <div className={styles.pageLayout}>
             <Sidebar
                 isLoggedIn={isLoggedIn}
+                isAdmin={isAdmin}
                 onOpenLogin={onOpenLogin}
                 onOpenRegister={onOpenRegister}
                 onLogout={onLogout}
@@ -48,12 +73,12 @@ export default function PublicGlobalPage({
                             <div
                                 key={post.id}
                                 className={`${styles.postItem} ${styles.postItemClickable}`}
-                                onClick={() => setSelectedPostId(post.id)}
+                                onClick={() => handleOpenStory(post)}
                                 role="button"
                                 tabIndex={0}
                                 onKeyDown={(e) => {
                                     if (e.key === 'Enter' || e.key === ' ') {
-                                        setSelectedPostId(post.id);
+                                        handleOpenStory(post);
                                     }
                                 }}
                             >
@@ -126,7 +151,26 @@ export default function PublicGlobalPage({
                             </div>
                         </div>
 
-                        <div className={styles.storyBody}>{selectedPost.text}</div>
+                        {isEditingStory ? (
+                            <form onSubmit={handleSaveAdminEdit} style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
+                                <textarea
+                                    value={editStoryText}
+                                    onChange={(e) => setEditStoryText(e.target.value)}
+                                    rows={4}
+                                    style={{ width: '100%', padding: '10px', borderRadius: '8px', border: '1px solid #d1d5e5' }}
+                                />
+                                <div style={{ display: 'flex', gap: '8px', justifyContent: 'flex-end' }}>
+                                    <button type="button" className={styles.likeBtn} onClick={() => setIsEditingStory(false)}>
+                                        Скасувати
+                                    </button>
+                                    <button type="submit" className={styles.likeBtn} style={{ backgroundColor: '#5450e4', color: '#fff', borderColor: '#5450e4' }}>
+                                        Зберегти
+                                    </button>
+                                </div>
+                            </form>
+                        ) : (
+                            <div className={styles.storyBody}>{selectedPost.text}</div>
+                        )}
 
                         {selectedPost.tags?.length > 0 && (
                             <div className={styles.tagsRow}>
@@ -155,16 +199,41 @@ export default function PublicGlobalPage({
                                 <span />
                             )}
 
-                            <button
-                                type="button"
-                                className={`${styles.likeBtn} ${
-                                    isLoggedIn && selectedPost.likedByMe ? styles.likeBtnActive : ''
-                                }`}
-                                onClick={(e) => handleLikeClick(e, selectedPost.id)}
-                            >
-                                <span>{isLoggedIn && selectedPost.likedByMe ? '❤️' : '🤍'}</span>
-                                <span>{selectedPost.likes}</span>
-                            </button>
+                            <div style={{ display: 'flex', gap: '8px', alignItems: 'center' }}>
+                                {isAdmin && !isEditingStory && (
+                                    <>
+                                        <button
+                                            type="button"
+                                            className={styles.likeBtn}
+                                            onClick={() => {
+                                                setEditStoryText(selectedPost.text || '');
+                                                setIsEditingStory(true);
+                                            }}
+                                        >
+                                            Редагувати
+                                        </button>
+                                        <button
+                                            type="button"
+                                            className={styles.likeBtn}
+                                            style={{ color: '#ef4444', borderColor: '#fecaca' }}
+                                            onClick={handleAdminDelete}
+                                        >
+                                            Видалити
+                                        </button>
+                                    </>
+                                )}
+
+                                <button
+                                    type="button"
+                                    className={`${styles.likeBtn} ${
+                                        isLoggedIn && selectedPost.likedByMe ? styles.likeBtnActive : ''
+                                    }`}
+                                    onClick={(e) => handleLikeClick(e, selectedPost.id)}
+                                >
+                                    <span>{isLoggedIn && selectedPost.likedByMe ? '❤️' : '🤍'}</span>
+                                    <span>{selectedPost.likes}</span>
+                                </button>
+                            </div>
                         </div>
                     </div>
                 </div>

@@ -3,6 +3,7 @@ import styles from './Sidebar.module.css';
 
 export default function Sidebar({
     isLoggedIn,
+    isAdmin = false,
     onOpenLogin,
     onOpenRegister,
     onLogout,
@@ -73,6 +74,17 @@ export default function Sidebar({
                             >
                                 Профіль
                             </NavLink>
+
+                            {isAdmin && (
+                                <NavLink
+                                    to="/admin"
+                                    className={({ isActive }) =>
+                                        `${styles.navItem} ${isActive ? styles.navItemActive : ''}`
+                                    }
+                                >
+                                    Адмін
+                                </NavLink>
+                            )}
                         </>
                     )}
                 </nav>

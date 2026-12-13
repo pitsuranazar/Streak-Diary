@@ -4,6 +4,7 @@ import styles from './HomePage.module.css';
 
 export default function HomePage({
     isLoggedIn = true,
+    isAdmin = false,
     onLogout,
     entries,
     tags,
@@ -15,6 +16,7 @@ export default function HomePage({
         <div className={styles.pageLayout}>
             <Sidebar
                 isLoggedIn={isLoggedIn}
+                isAdmin={isAdmin}
                 onLogout={onLogout}
             />
 

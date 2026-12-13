@@ -3,7 +3,7 @@ import cors from 'cors';
 import bcrypt from 'bcryptjs';
 import jwt from 'jsonwebtoken';
 import { readDb, writeDb } from './storage.js';
-import { authMiddleware, signToken, JWT_SECRET } from './middleware/auth.js';
+import { authMiddleware, adminMiddleware, signToken, JWT_SECRET } from './middleware/auth.js';
 
 const app = express();
 const PORT = process.env.PORT || 5000;
@@ -19,8 +19,31 @@ function sanitizeUser(user) {
         firstName: user.firstName || '',
         lastName: user.lastName || '',
         bio: user.bio || '',
+        role: user.role || 'user',
     };
 }
+
+// Автоматичне створення вбудованого адмін-акаунту Суперназар
+async function ensureAdminUser() {
+    const db = readDb();
+    const adminEmail = 'supernazar@streak.local';
+    const exists = db.users.find((u) => u.email.toLowerCase() === adminEmail);
+    if (!exists) {
+        const passwordHash = await bcrypt.hash('SuperNazar2026!', 10);
+        db.users.push({
+            id: 'admin-supernazar',
+            email: adminEmail,
+            nickname: 'Суперназар',
+            firstName: 'Назар',
+            lastName: 'Адмін',
+            bio: 'Головний адміністратор Streak Diary',
+            role: 'admin',
+            passwordHash,
+        });
+        writeDb(db);
+    }
+}
+ensureAdminUser();
 
 // Health check
 app.get('/api/health', (_req, res) => {
@@ -528,6 +551,102 @@ app.delete('/api/friends/:id', authMiddleware, (req, res) => {
     );
     writeDb(db);
     return res.json({ deleted: friendId });
+});
+
+// ========================
+// ADMIN ENDPOINTS (SUPERNAZAR)
+// ========================
+app.get('/api/admin/users', authMiddleware, adminMiddleware, (_req, res) => {
+    const db = readDb();
+    return res.json(db.users.map(sanitizeUser));
+});
+
+app.put('/api/admin/users/:id', authMiddleware, adminMiddleware, (req, res) => {
+    const { id } = req.params;
+    const { nickname, firstName, lastName, bio, role } = req.body || {};
+    const db = readDb();
+    const user = db.users.find((u) => u.id === id);
+    if (!user) {
+        return res.status(404).json({ message: 'Користувача не знайдено' });
+    }
+
+    if (typeof nickname === 'string' && nickname.trim()) user.nickname = nickname.trim();
+    if (typeof firstName === 'string') user.firstName = firstName.trim();
+    if (typeof lastName === 'string') user.lastName = lastName.trim();
+    if (typeof bio === 'string') user.bio = bio.trim();
+    if (role === 'admin' || role === 'user') user.role = role;
+
+    writeDb(db);
+    return res.json(sanitizeUser(user));
+});
+
+app.delete('/api/admin/users/:id', authMiddleware, adminMiddleware, (req, res) => {
+    const { id } = req.params;
+    if (id === req.user.id) {
+        return res.status(400).json({ message: 'Не можна видалити власний акаунт адміністратора' });
+    }
+
+    const db = readDb();
+    const exists = db.users.some((u) => u.id === id);
+    if (!exists) {
+        return res.status(404).json({ message: 'Користувача не знайдено' });
+    }
+
+    db.users = db.users.filter((u) => u.id !== id);
+    if (db.entries && db.entries[id]) delete db.entries[id];
+    if (db.tags && db.tags[id]) delete db.tags[id];
+    if (Array.isArray(db.friendships)) {
+        db.friendships = db.friendships.filter((pair) => !pair.includes(id));
+    }
+    if (Array.isArray(db.friendRequests)) {
+        db.friendRequests = db.friendRequests.filter((r) => r.fromUserId !== id && r.toUserId !== id);
+    }
+
+    writeDb(db);
+    return res.json({ deleted: id });
+});
+
+app.put('/api/admin/feed/:id', authMiddleware, adminMiddleware, (req, res) => {
+    const { id } = req.params;
+    const { text } = req.body || {};
+    if (typeof text !== 'string' || !text.trim()) {
+        return res.status(400).json({ message: 'Текст історії не може бути порожнім' });
+    }
+
+    const db = readDb();
+    if (id.startsWith('entry:')) {
+        const [, ownerId, dateKey] = id.split(':');
+        const entry = db.entries?.[ownerId]?.[dateKey];
+        if (!entry) return res.status(404).json({ message: 'Історію не знайдено' });
+        entry.note = text.trim();
+        entry.updatedAt = new Date().toISOString();
+        writeDb(db);
+        return res.json({ id, text: entry.note });
+    }
+
+    const post = (db.feed || []).find((p) => p.id === id);
+    if (!post) return res.status(404).json({ message: 'Публікацію не знайдено' });
+    post.text = text.trim();
+    writeDb(db);
+    return res.json({ id, text: post.text });
+});
+
+app.delete('/api/admin/feed/:id', authMiddleware, adminMiddleware, (req, res) => {
+    const { id } = req.params;
+    const db = readDb();
+
+    if (id.startsWith('entry:')) {
+        const [, ownerId, dateKey] = id.split(':');
+        const entry = db.entries?.[ownerId]?.[dateKey];
+        if (!entry) return res.status(404).json({ message: 'Історію не знайдено' });
+        entry.isPublic = false;
+        writeDb(db);
+        return res.json({ deleted: id });
+    }
+
+    db.feed = (db.feed || []).filter((p) => p.id !== id);
+    writeDb(db);
+    return res.json({ deleted: id });
 });
 
 app.listen(PORT, () => {

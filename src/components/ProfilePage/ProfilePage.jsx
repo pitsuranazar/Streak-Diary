@@ -37,6 +37,7 @@ export default function ProfilePage({
         <div className={styles.pageLayout}>
             <Sidebar
                 isLoggedIn={isLoggedIn}
+                isAdmin={user?.role === 'admin'}
                 onLogout={onLogout}
             />
 
