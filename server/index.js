@@ -218,45 +218,219 @@ app.post('/api/feed/:id/like', (req, res) => {
 });
 
 // ========================
-// FRIENDS
+// FRIENDS & REQUESTS (MUTUAL + REAL STREAK)
 // ========================
+function formatDateKeyServer(date) {
+    const y = date.getFullYear();
+    const m = String(date.getMonth() + 1).padStart(2, '0');
+    const d = String(date.getDate()).padStart(2, '0');
+    return `${y}-${m}-${d}`;
+}
+
+function calculateUserStreak(userEntries = {}) {
+    const today = new Date();
+    today.setHours(0, 0, 0, 0);
+    const cursor = new Date(today);
+    if (!userEntries[formatDateKeyServer(cursor)]) {
+        cursor.setDate(cursor.getDate() - 1);
+    }
+    let streak = 0;
+    while (userEntries[formatDateKeyServer(cursor)]) {
+        streak += 1;
+        cursor.setDate(cursor.getDate() - 1);
+    }
+    return streak;
+}
+
+function ensureFriendCollections(db) {
+    if (!Array.isArray(db.friendships)) db.friendships = [];
+    if (!Array.isArray(db.friendRequests)) db.friendRequests = [];
+}
+
+function buildFriendCard(user, db) {
+    const streak = calculateUserStreak(db.entries[user.id] || {});
+    const displayName = user.nickname || user.email.split('@')[0];
+    return {
+        id: user.id,
+        initial: displayName.slice(0, 2).toUpperCase(),
+        color: '#6366f1',
+        name: displayName,
+        email: user.email,
+        streak,
+        desc: `🔥 Серія: ${streak} дн.`,
+    };
+}
+
 app.get('/api/friends', authMiddleware, (req, res) => {
     const db = readDb();
-    return res.json(db.friends[req.user.id] || []);
+    ensureFriendCollections(db);
+
+    const myId = req.user.id;
+    const friendIds = db.friendships
+        .filter((pair) => pair.includes(myId))
+        .map((pair) => (pair[0] === myId ? pair[1] : pair[0]));
+
+    const friends = friendIds
+        .map((fid) => db.users.find((u) => u.id === fid))
+        .filter(Boolean)
+        .map((u) => buildFriendCard(u, db));
+
+    const incomingRequests = db.friendRequests
+        .filter((r) => r.toUserId === myId && r.status === 'pending')
+        .map((r) => {
+            const fromUser = db.users.find((u) => u.id === r.fromUserId);
+            if (!fromUser) return null;
+            return {
+                id: r.id,
+                fromUserId: fromUser.id,
+                name: fromUser.nickname || fromUser.email.split('@')[0],
+                initial: (fromUser.nickname || fromUser.email).slice(0, 2).toUpperCase(),
+                streak: calculateUserStreak(db.entries[fromUser.id] || {}),
+            };
+        })
+        .filter(Boolean);
+
+    const outgoingRequests = db.friendRequests
+        .filter((r) => r.fromUserId === myId && r.status === 'pending')
+        .map((r) => {
+            const toUser = db.users.find((u) => u.id === r.toUserId);
+            if (!toUser) return null;
+            return {
+                id: r.id,
+                toUserId: toUser.id,
+                name: toUser.nickname || toUser.email.split('@')[0],
+            };
+        })
+        .filter(Boolean);
+
+    return res.json({ friends, incomingRequests, outgoingRequests });
 });
 
-app.post('/api/friends', authMiddleware, (req, res) => {
-    const { name } = req.body || {};
-    if (!name || !name.trim()) {
-        return res.status(400).json({ message: 'Вкажіть нікнейм друга' });
+app.post('/api/friends/request', authMiddleware, (req, res) => {
+    const { query } = req.body || {};
+    const trimmed = (query || '').trim().toLowerCase();
+    if (!trimmed) {
+        return res.status(400).json({ message: 'Вкажіть нікнейм або email користувача' });
     }
 
     const db = readDb();
-    if (!db.friends[req.user.id]) {
-        db.friends[req.user.id] = [];
+    ensureFriendCollections(db);
+    const myId = req.user.id;
+
+    const target = db.users.find(
+        (u) =>
+            (u.nickname && u.nickname.toLowerCase() === trimmed) ||
+            (u.email && u.email.toLowerCase() === trimmed),
+    );
+
+    if (!target) {
+        return res.status(404).json({ message: 'Користувача з таким нікнеймом або email не знайдено' });
+    }
+    if (target.id === myId) {
+        return res.status(400).json({ message: 'Не можна додати самого себе в друзі' });
     }
 
-    const trimmed = name.trim();
-    const newFriend = {
-        id: `f-${Date.now()}`,
-        initial: trimmed.slice(0, 2).toUpperCase(),
-        color: '#6366f1',
-        name: trimmed,
-        desc: 'Новий друг • 1 день',
-    };
+    const alreadyFriends = db.friendships.some(
+        (pair) => pair.includes(myId) && pair.includes(target.id),
+    );
+    if (alreadyFriends) {
+        return res.status(409).json({ message: 'Ви вже друзі з цим користувачем' });
+    }
 
-    db.friends[req.user.id].unshift(newFriend);
+    // Якщо інший користувач вже надіслав нам заявку — автоматично приймаємо!
+    const reverseReq = db.friendRequests.find(
+        (r) => r.fromUserId === target.id && r.toUserId === myId && r.status === 'pending',
+    );
+    if (reverseReq) {
+        reverseReq.status = 'accepted';
+        db.friendships.push([myId, target.id]);
+        writeDb(db);
+        return res.status(201).json({ status: 'accepted', friend: buildFriendCard(target, db) });
+    }
+
+    const alreadySent = db.friendRequests.find(
+        (r) => r.fromUserId === myId && r.toUserId === target.id && r.status === 'pending',
+    );
+    if (alreadySent) {
+        return res.status(409).json({ message: 'Заявку цьому користувачу вже надіслано' });
+    }
+
+    const newReq = {
+        id: `req-${Date.now()}`,
+        fromUserId: myId,
+        toUserId: target.id,
+        status: 'pending',
+        createdAt: new Date().toISOString(),
+    };
+    db.friendRequests.push(newReq);
     writeDb(db);
-    return res.status(201).json(newFriend);
+
+    return res.status(201).json({
+        status: 'pending',
+        request: {
+            id: newReq.id,
+            toUserId: target.id,
+            name: target.nickname || target.email.split('@')[0],
+        },
+    });
+});
+
+app.post('/api/friends/requests/:id/accept', authMiddleware, (req, res) => {
+    const { id } = req.params;
+    const db = readDb();
+    ensureFriendCollections(db);
+
+    const request = db.friendRequests.find(
+        (r) => r.id === id && r.toUserId === req.user.id && r.status === 'pending',
+    );
+    if (!request) {
+        return res.status(404).json({ message: 'Заявку не знайдено' });
+    }
+
+    request.status = 'accepted';
+    const alreadyFriends = db.friendships.some(
+        (pair) => pair.includes(request.fromUserId) && pair.includes(request.toUserId),
+    );
+    if (!alreadyFriends) {
+        db.friendships.push([request.fromUserId, request.toUserId]);
+    }
+    writeDb(db);
+
+    const friendUser = db.users.find((u) => u.id === request.fromUserId);
+    return res.json({
+        accepted: id,
+        friend: friendUser ? buildFriendCard(friendUser, db) : null,
+    });
+});
+
+app.post('/api/friends/requests/:id/decline', authMiddleware, (req, res) => {
+    const { id } = req.params;
+    const db = readDb();
+    ensureFriendCollections(db);
+
+    const request = db.friendRequests.find(
+        (r) => r.id === id && r.toUserId === req.user.id && r.status === 'pending',
+    );
+    if (!request) {
+        return res.status(404).json({ message: 'Заявку не знайдено' });
+    }
+
+    request.status = 'declined';
+    writeDb(db);
+    return res.json({ declined: id });
 });
 
 app.delete('/api/friends/:id', authMiddleware, (req, res) => {
-    const { id } = req.params;
+    const friendId = req.params.id;
+    const myId = req.user.id;
     const db = readDb();
-    const list = db.friends[req.user.id] || [];
-    db.friends[req.user.id] = list.filter((f) => f.id !== id);
+    ensureFriendCollections(db);
+
+    db.friendships = db.friendships.filter(
+        (pair) => !(pair.includes(myId) && pair.includes(friendId)),
+    );
     writeDb(db);
-    return res.json({ deleted: id });
+    return res.json({ deleted: friendId });
 });
 
 app.listen(PORT, () => {

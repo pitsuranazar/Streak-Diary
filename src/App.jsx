@@ -169,7 +169,7 @@ export default function App() {
             </Routes>
 
             {/* Модальне вікно авторизації */}
-            {authModal.isOpen && (
+            {!isLoggedIn && authModal.isOpen && (
                 <AuthModal
                     initialMode={authModal.mode}
                     onClose={handleCloseAuth}
