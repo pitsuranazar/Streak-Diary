@@ -36,7 +36,7 @@ export default function App() {
         loading: feedLoading,
         addPost,
         toggleLike,
-    } = useGlobalFeed();
+    } = useGlobalFeed(user?.id);
 
     const [authModal, setAuthModal] = useState({
         isOpen: false,

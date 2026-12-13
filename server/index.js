@@ -1,8 +1,9 @@
 import express from 'express';
 import cors from 'cors';
 import bcrypt from 'bcryptjs';
+import jwt from 'jsonwebtoken';
 import { readDb, writeDb } from './storage.js';
-import { authMiddleware, signToken } from './middleware/auth.js';
+import { authMiddleware, signToken, JWT_SECRET } from './middleware/auth.js';
 
 const app = express();
 const PORT = process.env.PORT || 5000;
@@ -162,19 +163,34 @@ app.post('/api/diary/tags', authMiddleware, (req, res) => {
 // ========================
 // GLOBAL FEED
 // ========================
-app.get('/api/feed', (_req, res) => {
+function getOptionalUserId(req) {
+    const authHeader = req.headers.authorization || '';
+    const token = authHeader.startsWith('Bearer ') ? authHeader.slice(7) : null;
+    if (!token) return null;
+    try {
+        return jwt.verify(token, JWT_SECRET).id;
+    } catch {
+        return null;
+    }
+}
+
+app.get('/api/feed', (req, res) => {
     const db = readDb();
-    const result = db.feed.map((p) => ({
-        id: p.id,
-        initial: p.initial,
-        color: p.color,
-        author: p.author,
-        text: p.text,
-        time: p.time,
-        createdAt: p.createdAt,
-        likes: p.likes,
-        likedByMe: false,
-    }));
+    const userId = getOptionalUserId(req);
+    const result = db.feed.map((p) => {
+        const likedBy = Array.isArray(p.likedBy) ? p.likedBy : [];
+        return {
+            id: p.id,
+            initial: p.initial,
+            color: p.color,
+            author: p.author,
+            text: p.text,
+            time: p.time,
+            createdAt: p.createdAt,
+            likes: p.likes,
+            likedByMe: Boolean(userId && likedBy.includes(userId)),
+        };
+    });
     return res.json(result);
 });
 
@@ -204,17 +220,27 @@ app.post('/api/feed', authMiddleware, (req, res) => {
     return res.status(201).json({ ...newPost, likedByMe: false });
 });
 
-app.post('/api/feed/:id/like', (req, res) => {
+app.post('/api/feed/:id/like', authMiddleware, (req, res) => {
     const { id } = req.params;
+    const userId = req.user.id;
     const db = readDb();
     const post = db.feed.find((p) => p.id === id);
     if (!post) {
         return res.status(404).json({ message: 'Публікацію не знайдено' });
     }
 
-    post.likes += 1;
+    if (!Array.isArray(post.likedBy)) post.likedBy = [];
+    const alreadyLiked = post.likedBy.includes(userId);
+    if (alreadyLiked) {
+        post.likedBy = post.likedBy.filter((uid) => uid !== userId);
+        post.likes = Math.max(0, post.likes - 1);
+    } else {
+        post.likedBy.push(userId);
+        post.likes += 1;
+    }
+
     writeDb(db);
-    return res.json({ id: post.id, likes: post.likes });
+    return res.json({ id: post.id, likes: post.likes, likedByMe: !alreadyLiked });
 });
 
 // ========================

@@ -1,8 +1,6 @@
 import { useState, useEffect, useCallback, useMemo } from 'react';
 import { apiRequest } from '../api/client';
 
-const FEED_STORAGE_KEY = 'streak_diary_global_feed';
-
 const INITIAL_POSTS = [
     {
         id: 'post-1',
@@ -37,30 +35,10 @@ const INITIAL_POSTS = [
         likes: 7,
         likedByMe: false,
     },
-    {
-        id: 'post-4',
-        initial: 'U4',
-        color: '#ec4899',
-        author: 'User 4',
-        text: 'Відмітка активності за сьогодні.',
-        time: '18:45',
-        createdAt: Date.now() - 3600000,
-        likes: 2,
-        likedByMe: false,
-    },
 ];
 
-function loadLocalFeed() {
-    try {
-        const raw = localStorage.getItem(FEED_STORAGE_KEY);
-        return raw ? JSON.parse(raw) : INITIAL_POSTS;
-    } catch {
-        return INITIAL_POSTS;
-    }
-}
-
-export function useGlobalFeed() {
-    const [posts, setPosts] = useState(() => loadLocalFeed());
+export function useGlobalFeed(userId = null) {
+    const [posts, setPosts] = useState([]);
     const [loading, setLoading] = useState(false);
     const [error, setError] = useState(null);
 
@@ -71,7 +49,7 @@ export function useGlobalFeed() {
             const data = await apiRequest(
                 '/feed',
                 { method: 'GET' },
-                () => loadLocalFeed(),
+                () => INITIAL_POSTS.map((p) => ({ ...p, likedByMe: false })),
             );
             setPosts(data);
         } catch (err) {
@@ -81,9 +59,12 @@ export function useGlobalFeed() {
         }
     }, []);
 
+    // Перезавантажуємо стрічку при зміні userId (вхід, вихід, інший акаунт)
     useEffect(() => {
         let cancelled = false;
-        apiRequest('/feed', { method: 'GET' }, () => loadLocalFeed())
+        apiRequest('/feed', { method: 'GET' }, () =>
+            INITIAL_POSTS.map((p) => ({ ...p, likedByMe: false })),
+        )
             .then((data) => {
                 if (!cancelled) setPosts(data);
             })
@@ -93,9 +74,10 @@ export function useGlobalFeed() {
         return () => {
             cancelled = true;
         };
-    }, []);
+    }, [userId]);
 
     const addPost = useCallback(async ({ author, text }) => {
+        if (!userId) return null;
         const now = new Date();
         const time = now.toLocaleTimeString('uk-UA', { hour: '2-digit', minute: '2-digit' });
         const initial = (author || 'U').slice(0, 2).toUpperCase();
@@ -121,38 +103,36 @@ export function useGlobalFeed() {
             () => newPost,
         );
 
-        setPosts((prev) => {
-            const next = [saved, ...prev];
-            localStorage.setItem(FEED_STORAGE_KEY, JSON.stringify(next));
-            return next;
-        });
-
+        setPosts((prev) => [saved, ...prev]);
         return saved;
-    }, []);
+    }, [userId]);
 
     const toggleLike = useCallback(async (postId) => {
-        await apiRequest(
+        if (!userId) return false;
+
+        const res = await apiRequest(
             `/feed/${postId}/like`,
             { method: 'POST' },
-            () => ({ id: postId }),
+            () => null,
         );
 
-        setPosts((prev) => {
-            const next = prev.map((post) => {
+        setPosts((prev) =>
+            prev.map((post) => {
                 if (post.id !== postId) return post;
+                if (res && typeof res.likes === 'number') {
+                    return { ...post, likes: res.likes, likedByMe: Boolean(res.likedByMe) };
+                }
                 const likedByMe = !post.likedByMe;
                 return {
                     ...post,
                     likedByMe,
                     likes: likedByMe ? post.likes + 1 : Math.max(0, post.likes - 1),
                 };
-            });
-            localStorage.setItem(FEED_STORAGE_KEY, JSON.stringify(next));
-            return next;
-        });
-    }, []);
+            }),
+        );
+        return true;
+    }, [userId]);
 
-    // Сортування: спершу за кількістю вподобайок, потім за часом публікації
     const sortedPosts = useMemo(() => {
         return [...posts].sort((a, b) => {
             if (b.likes !== a.likes) return b.likes - a.likes;

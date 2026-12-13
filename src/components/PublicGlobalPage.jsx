@@ -48,12 +48,19 @@ export default function PublicGlobalPage({
                                     <button
                                         type="button"
                                         className={`${styles.likeBtn} ${
-                                            post.likedByMe ? styles.likeBtnActive : ''
+                                            isLoggedIn && post.likedByMe ? styles.likeBtnActive : ''
                                         }`}
-                                        onClick={() => onToggleLike && onToggleLike(post.id)}
+                                        onClick={() => {
+                                            if (!isLoggedIn) {
+                                                if (onOpenLogin) onOpenLogin();
+                                                return;
+                                            }
+                                            if (onToggleLike) onToggleLike(post.id);
+                                        }}
                                         aria-label="Поставити вподобайку"
+                                        title={isLoggedIn ? 'Поставити вподобайку' : 'Увійдіть, щоб ставити вподобайки'}
                                     >
-                                        <span>{post.likedByMe ? '❤️' : '🤍'}</span>
+                                        <span>{isLoggedIn && post.likedByMe ? '❤️' : '🤍'}</span>
                                         <span>{post.likes}</span>
                                     </button>
                                     <span className={styles.postMeta}>{post.time}</span>
