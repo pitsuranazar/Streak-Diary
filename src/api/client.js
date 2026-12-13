@@ -34,12 +34,14 @@ export async function apiRequest(endpoint, options = {}, fallback = null) {
 
         if (!response.ok) {
             const errData = await response.json().catch(() => ({}));
-            throw new Error(errData.message || `HTTP error ${response.status}`);
+            const httpError = new Error(errData.message || `HTTP error ${response.status}`);
+            httpError.isHttpError = true;
+            throw httpError;
         }
 
         return await response.json();
     } catch (error) {
-        if (typeof fallback === 'function') {
+        if (!error.isHttpError && typeof fallback === 'function') {
             return fallback();
         }
         throw error;
