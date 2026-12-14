@@ -4,11 +4,13 @@ import PublicGlobalPage from './components/PublicGlobalPage';
 import HomePage from './components/HomePage/HomePage';
 import FriendsPage from './components/FriendsPage/FriendsPage';
 import ProfilePage from './components/ProfilePage/ProfilePage';
+import AdminPage from './components/AdminPage/AdminPage';
 import ProtectedRoute from './components/ProtectedRoute/ProtectedRoute';
 import AuthModal from './components/Auth/AuthModal';
 import { useAuth } from './hooks/useAuth';
 import { useDiary } from './hooks/useDiary';
 import { useGlobalFeed } from './hooks/useGlobalFeed';
+import { apiRequest } from './api/client';
 
 export default function App() {
     const {
@@ -22,6 +24,8 @@ export default function App() {
         logout,
     } = useAuth();
 
+    const isAdmin = user?.role === 'admin';
+
     const {
         entries,
         tags,
@@ -29,14 +33,14 @@ export default function App() {
         totalEntries,
         saveEntry,
         addTag,
-    } = useDiary();
+    } = useDiary(user?.id);
 
     const {
         posts,
         loading: feedLoading,
-        addPost,
+        fetchPosts,
         toggleLike,
-    } = useGlobalFeed();
+    } = useGlobalFeed(user?.id);
 
     const [authModal, setAuthModal] = useState({
         isOpen: false,
@@ -76,11 +80,23 @@ export default function App() {
 
     const handleSaveEntry = async (dateKey, payload) => {
         const saved = await saveEntry(dateKey, payload);
-        if (payload.isPublic && payload.note) {
-            const author = user?.nickname || user?.firstName || 'Користувач';
-            await addPost({ author, text: payload.note });
-        }
+        await fetchPosts();
         return saved;
+    };
+
+    const handleAdminEditPost = async (postId, newText) => {
+        await apiRequest(`/admin/feed/${encodeURIComponent(postId)}`, {
+            method: 'PUT',
+            body: JSON.stringify({ text: newText }),
+        });
+        await fetchPosts();
+    };
+
+    const handleAdminDeletePost = async (postId) => {
+        await apiRequest(`/admin/feed/${encodeURIComponent(postId)}`, {
+            method: 'DELETE',
+        });
+        await fetchPosts();
     };
 
     return (
@@ -92,12 +108,15 @@ export default function App() {
                     element={
                         <PublicGlobalPage
                             isLoggedIn={isLoggedIn}
+                            isAdmin={isAdmin}
                             onOpenLogin={handleOpenLogin}
                             onOpenRegister={handleOpenRegister}
                             onLogout={handleLogout}
                             posts={posts}
                             loading={feedLoading}
                             onToggleLike={toggleLike}
+                            onAdminEditPost={handleAdminEditPost}
+                            onAdminDeletePost={handleAdminDeletePost}
                         />
                     }
                 />
@@ -116,6 +135,7 @@ export default function App() {
                         >
                             <HomePage
                                 isLoggedIn={isLoggedIn}
+                                isAdmin={isAdmin}
                                 onLogout={handleLogout}
                                 entries={entries}
                                 tags={tags}
@@ -136,6 +156,7 @@ export default function App() {
                             <FriendsPage
                                 isLoggedIn={isLoggedIn}
                                 onLogout={handleLogout}
+                                user={user}
                             />
                         </ProtectedRoute>
                     }
@@ -163,12 +184,30 @@ export default function App() {
                     }
                 />
 
+                {/* Маршрут Адмін-панелі (тільки для Суперназара / admin) */}
+                <Route
+                    path="/admin"
+                    element={
+                        <ProtectedRoute
+                            isLoggedIn={isLoggedIn && isAdmin}
+                            onRequireAuth={handleOpenLogin}
+                        >
+                            <AdminPage
+                                isLoggedIn={isLoggedIn}
+                                isAdmin={isAdmin}
+                                onLogout={handleLogout}
+                                currentUser={user}
+                            />
+                        </ProtectedRoute>
+                    }
+                />
+
                 {/* Fallback для неіснуючих маршрутів */}
                 <Route path="*" element={<Navigate to="/" replace />} />
             </Routes>
 
             {/* Модальне вікно авторизації */}
-            {authModal.isOpen && (
+            {!isLoggedIn && authModal.isOpen && (
                 <AuthModal
                     initialMode={authModal.mode}
                     onClose={handleCloseAuth}

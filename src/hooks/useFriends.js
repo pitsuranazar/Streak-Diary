@@ -1,103 +1,140 @@
 import { useState, useEffect, useCallback, useMemo } from 'react';
 import { apiRequest } from '../api/client';
 
-const FRIENDS_STORAGE_KEY = 'streak_diary_friends';
-
-const INITIAL_FRIENDS = [
-    { id: 'f-1', initial: 'F1', color: '#10b981', name: 'Friend 1', desc: 'Активний стрік • 12 днів' },
-    { id: 'f-2', initial: 'F2', color: '#f97316', name: 'Friend 2', desc: 'Останній запис сьогодні • 5 днів' },
-    { id: 'f-3', initial: 'F3', color: '#ec4899', name: 'Friend 3', desc: 'Стрік оновлено • 21 день' },
-];
-
-function loadLocalFriends() {
-    try {
-        const raw = localStorage.getItem(FRIENDS_STORAGE_KEY);
-        return raw ? JSON.parse(raw) : INITIAL_FRIENDS;
-    } catch {
-        return INITIAL_FRIENDS;
-    }
-}
-
-export function useFriends() {
-    const [friends, setFriends] = useState(() => loadLocalFriends());
+export function useFriends(userId = null) {
+    const [friends, setFriends] = useState([]);
+    const [incomingRequests, setIncomingRequests] = useState([]);
+    const [outgoingRequests, setOutgoingRequests] = useState([]);
     const [searchQuery, setSearchQuery] = useState('');
     const [loading, setLoading] = useState(false);
     const [error, setError] = useState(null);
+    const [statusMessage, setStatusMessage] = useState('');
 
     const fetchFriends = useCallback(async () => {
+        if (!userId) {
+            setFriends([]);
+            setIncomingRequests([]);
+            setOutgoingRequests([]);
+            return;
+        }
         setLoading(true);
         setError(null);
         try {
             const data = await apiRequest(
                 '/friends',
                 { method: 'GET' },
-                () => loadLocalFriends(),
+                () => ({ friends: [], incomingRequests: [], outgoingRequests: [] }),
             );
-            setFriends(data);
+            setFriends(data.friends || []);
+            setIncomingRequests(data.incomingRequests || []);
+            setOutgoingRequests(data.outgoingRequests || []);
         } catch (err) {
             setError(err.message || 'Не вдалося завантажити список друзів');
         } finally {
             setLoading(false);
         }
-    }, []);
+    }, [userId]);
 
     useEffect(() => {
         let cancelled = false;
-        apiRequest('/friends', { method: 'GET' }, () => loadLocalFriends())
+        if (!userId) {
+            Promise.resolve().then(() => {
+                if (!cancelled) {
+                    setFriends([]);
+                    setIncomingRequests([]);
+                    setOutgoingRequests([]);
+                }
+            });
+            return () => {
+                cancelled = true;
+            };
+        }
+
+        apiRequest('/friends', { method: 'GET' }, () => ({
+            friends: [],
+            incomingRequests: [],
+            outgoingRequests: [],
+        }))
             .then((data) => {
-                if (!cancelled) setFriends(data);
+                if (!cancelled) {
+                    setFriends(data.friends || []);
+                    setIncomingRequests(data.incomingRequests || []);
+                    setOutgoingRequests(data.outgoingRequests || []);
+                }
             })
             .catch((err) => {
                 if (!cancelled) setError(err.message || 'Не вдалося завантажити список друзів');
             });
+
         return () => {
             cancelled = true;
         };
-    }, []);
+    }, [userId]);
 
-    const addFriend = useCallback(async (name) => {
-        const trimmed = name.trim();
+    const sendFriendRequest = useCallback(async (query) => {
+        const trimmed = query.trim();
         if (!trimmed) return null;
 
-        const colors = ['#6366f1', '#10b981', '#f97316', '#ec4899', '#06b6d4'];
-        const newFriend = {
-            id: `f-${Date.now()}`,
-            initial: trimmed.slice(0, 2).toUpperCase(),
-            color: colors[Math.floor(Math.random() * colors.length)],
-            name: trimmed,
-            desc: 'Новий друг • 1 день',
-        };
-
-        const saved = await apiRequest(
-            '/friends',
-            {
+        setError(null);
+        setStatusMessage('');
+        try {
+            const data = await apiRequest('/friends/request', {
                 method: 'POST',
-                body: JSON.stringify(newFriend),
-            },
-            () => newFriend,
-        );
+                body: JSON.stringify({ query: trimmed }),
+            });
 
-        setFriends((prev) => {
-            const next = [saved, ...prev];
-            localStorage.setItem(FRIENDS_STORAGE_KEY, JSON.stringify(next));
-            return next;
-        });
+            if (data.status === 'accepted' && data.friend) {
+                setFriends((prev) => [data.friend, ...prev]);
+                setIncomingRequests((prev) => prev.filter((r) => r.fromUserId !== data.friend.id));
+                setStatusMessage(`Ви та ${data.friend.name} тепер друзі!`);
+            } else if (data.request) {
+                setOutgoingRequests((prev) => [data.request, ...prev]);
+                setStatusMessage(`Заявку надіслано користувачу ${data.request.name}`);
+            }
+            return data;
+        } catch (err) {
+            setError(err.message || 'Не вдалося надіслати заявку');
+            return null;
+        }
+    }, []);
 
-        return saved;
+    const acceptRequest = useCallback(async (requestId) => {
+        setError(null);
+        setStatusMessage('');
+        try {
+            const data = await apiRequest(`/friends/requests/${requestId}/accept`, {
+                method: 'POST',
+            });
+            setIncomingRequests((prev) => prev.filter((r) => r.id !== requestId));
+            if (data.friend) {
+                setFriends((prev) => [data.friend, ...prev]);
+                setStatusMessage(`Ви прийняли заявку від ${data.friend.name}`);
+            }
+        } catch (err) {
+            setError(err.message || 'Помилка прийняття заявки');
+        }
+    }, []);
+
+    const declineRequest = useCallback(async (requestId) => {
+        setError(null);
+        try {
+            await apiRequest(`/friends/requests/${requestId}/decline`, {
+                method: 'POST',
+            });
+            setIncomingRequests((prev) => prev.filter((r) => r.id !== requestId));
+        } catch (err) {
+            setError(err.message || 'Помилка відхилення заявки');
+        }
     }, []);
 
     const removeFriend = useCallback(async (friendId) => {
-        await apiRequest(
-            `/friends/${friendId}`,
-            { method: 'DELETE' },
-            () => ({ id: friendId }),
-        );
-
-        setFriends((prev) => {
-            const next = prev.filter((f) => f.id !== friendId);
-            localStorage.setItem(FRIENDS_STORAGE_KEY, JSON.stringify(next));
-            return next;
-        });
+        setError(null);
+        try {
+            await apiRequest(`/friends/${friendId}`, { method: 'DELETE' });
+            setFriends((prev) => prev.filter((f) => f.id !== friendId));
+        } catch (err) {
+            setError(err.message || 'Не вдалося видалити друга');
+        }
     }, []);
 
     const filteredFriends = useMemo(() => {
@@ -109,12 +146,17 @@ export function useFriends() {
     return {
         friends: filteredFriends,
         totalFriends: friends.length,
+        incomingRequests,
+        outgoingRequests,
         searchQuery,
         setSearchQuery,
         loading,
         error,
+        statusMessage,
         fetchFriends,
-        addFriend,
+        sendFriendRequest,
+        acceptRequest,
+        declineRequest,
         removeFriend,
     };
 }

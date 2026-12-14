@@ -1,0 +1,151 @@
+.pageLayout {
+    display: flex;
+    min-height: 100vh;
+    background-color: var(--content-bg);
+}
+
+.contentWrapper {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    padding: 40px 24px;
+    gap: 16px;
+    min-width: 0;
+}
+
+.card {
+    background-color: var(--card-bg);
+    border: 1px solid var(--card-border);
+    border-radius: 16px;
+    box-shadow: var(--card-shadow);
+    width: 100%;
+    max-width: 720px;
+    padding: 24px 28px;
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+}
+
+.header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding-bottom: 12px;
+    border-bottom: 1px solid var(--card-border);
+}
+
+.title {
+    font-size: 17px;
+    font-weight: 700;
+    color: var(--text-main);
+}
+
+.subtitle {
+    font-size: 12px;
+    color: var(--text-muted);
+}
+
+.list {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+}
+
+.userRow {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    padding: 12px 0;
+    border-bottom: 1px solid #f2f3f8;
+}
+
+.userRow:last-child {
+    border-bottom: none;
+}
+
+.rowTop {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    flex-wrap: wrap;
+}
+
+.userMeta {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+}
+
+.userName {
+    font-size: 14px;
+    font-weight: 600;
+    color: var(--text-main);
+}
+
+.userSub {
+    font-size: 12px;
+    color: var(--text-secondary);
+}
+
+.roleBadge {
+    font-size: 11px;
+    font-weight: 600;
+    padding: 2px 8px;
+    border-radius: 12px;
+    margin-left: 6px;
+    background-color: #eef0ff;
+    color: var(--primary);
+}
+
+.roleAdmin {
+    background-color: rgba(255, 122, 0, 0.14);
+    color: var(--accent-orange);
+}
+
+.actions {
+    display: flex;
+    gap: 8px;
+}
+
+.btn {
+    background: transparent;
+    border: 1px solid var(--card-border);
+    color: var(--primary);
+    font-size: 12px;
+    font-weight: 500;
+    padding: 6px 12px;
+    border-radius: 6px;
+}
+
+.btnDanger {
+    color: #ef4444;
+    border-color: #fecaca;
+}
+
+.btnPrimary {
+    background-color: var(--primary);
+    border-color: var(--primary);
+    color: #ffffff;
+}
+
+.editForm {
+    display: grid;
+    grid-template-columns: 1fr 1fr auto;
+    gap: 8px;
+    align-items: center;
+}
+
+.input {
+    border: 1px solid var(--card-border);
+    border-radius: 8px;
+    padding: 7px 10px;
+    font-size: 13px;
+    color: var(--text-main);
+    outline: none;
+}
+
+.input:focus {
+    border-color: var(--primary);
+}
